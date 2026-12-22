@@ -13,6 +13,8 @@ export interface Schedulable {
 	last_done_at: string | null; // ISO timestamp
 	snoozed_until: string | null; // 'YYYY-MM-DD'
 	paused: number;
+	/** 'YYYY-MM-DD' the current schedule took effect; weekday and monthly tasks aren't due before it */
+	starts_on: string | null;
 }
 
 export interface Status {
@@ -76,15 +78,17 @@ export function period(t: Schedulable): number {
 export function status(t: Schedulable, today: string): Status {
 	const todayN = toDay(today);
 	const lastN = t.last_done_at ? toDay(localDate(new Date(t.last_done_at))) : null;
+	const startsN = t.starts_on ? toDay(t.starts_on) : null;
+	// fixed schedules: first day that can be due
+	const from = lastN === null ? (startsN ?? todayN) : Math.max(lastN + 1, startsN ?? 0);
 	let dueN: number;
 
 	if (t.mode === 'weekly' && parseWeekdays(t.weekdays).length) {
 		const days = new Set(parseWeekdays(t.weekdays));
-		const start = lastN === null ? todayN : lastN + 1;
-		dueN = start;
+		dueN = from;
 		while (!days.has(weekday(dueN))) dueN++;
 	} else if (t.mode === 'monthly' && t.month_day) {
-		const start = fromDay(lastN === null ? todayN : lastN + 1);
+		const start = fromDay(from);
 		let [y, m] = start.split('-').map(Number);
 		const startD = Number(start.slice(8, 10));
 		let d = Math.min(t.month_day, daysInMonth(y, m));

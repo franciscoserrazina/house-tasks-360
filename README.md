@@ -28,8 +28,21 @@ npm run check   # types
 
 - `0001_schema.sql`: tables
 - `0002_seed.sql`: the house layout (3 floors, 6 rooms), the starter tasks, aisles and a starter item catalogue. All of it can be edited in the app.
+- `0003_task_starts_on.sql`: when each task's current schedule started
 
-## Deploy
+## Deploy from the browser
+
+In the Cloudflare dashboard: Workers & Pages → Create application → import this repo.
+
+| Setting | Value |
+| --- | --- |
+| Worker name | `casa` (must match `cloudflare.config.ts`) |
+| Build command | `npm run build` |
+| Deploy command | `npx cf deploy --prebuilt` |
+
+Turn on Access (step 2 below), add `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` as **build** variables, then run the build again. Every push to `main` deploys.
+
+## Deploy from a terminal
 
 1. Log in and deploy:
 

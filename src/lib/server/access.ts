@@ -23,6 +23,9 @@ function b64url(s: string): Uint8Array<ArrayBuffer> {
 
 /** Returns the signed-in email, or null if the token is missing or invalid. */
 export async function accessEmail(token: string | null, team: string, aud: string): Promise<string | null> {
+	// Cloudflare shows the team domain with https:// in front; accept it either way
+	team = team.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+	aud = aud.trim();
 	if (!token || !team || !aud) return null;
 	try {
 		return await verify(token, team, aud);

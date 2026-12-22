@@ -17,6 +17,7 @@ const blank = (room_id: number | null): Omit<TaskRow, 'id'> => ({
 	remind_time: '09:00',
 	snoozed_until: null,
 	paused: 0,
+	starts_on: null,
 	last_done_at: null,
 	last_done_by: null,
 	position: 0
@@ -66,33 +67,45 @@ export const actions: Actions = {
 		const remind = ['off', 'due', 'before'].includes(String(f.get('remind'))) ? String(f.get('remind')) : 'off';
 		const time = String(f.get('remind_time') ?? '');
 
+		const month_day = int(f.get('month_day'), 1, 31, 1);
+		const paused = f.get('paused') ? 1 : 0;
 		const values = [
 			room_id,
 			name,
 			mode,
 			int(f.get('every_days'), 1, 365, 7),
 			weekdays,
-			int(f.get('month_day'), 1, 31, 1),
+			month_day,
 			assignee_id,
 			take_turns,
 			remind,
 			int(f.get('remind_days'), 1, 14, 1),
 			/^\d{2}:\d{2}$/.test(time) ? time : '09:00',
-			f.get('paused') ? 1 : 0
+			paused
 		];
 		const cols = 'room_id, name, mode, every_days, weekdays, month_day, assignee_id, take_turns, remind, remind_days, remind_time, paused';
 
 		if (params.id === 'new') {
 			await locals.db
 				.prepare(
-					`INSERT INTO tasks (${cols}, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+					`INSERT INTO tasks (${cols}, starts_on, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 					 (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks WHERE room_id IS ?))`
 				)
-				.bind(...values, room_id)
+				.bind(...values, localDate(), room_id)
 				.run();
 		} else {
+			const id = Number(params.id);
+			const old = await locals.db.prepare('SELECT * FROM tasks WHERE id = ?').bind(id).first<TaskRow>();
+			if (!old) error(404, 'No such task');
+			// a new schedule, or coming back from a pause, starts today: no days missed before that
+			const restart =
+				old.mode !== mode ||
+				(mode === 'weekly' && old.weekdays !== weekdays) ||
+				(mode === 'monthly' && old.month_day !== month_day) ||
+				(old.paused && !paused);
+			const starts_on = restart ? localDate() : old.starts_on;
 			const set = cols.split(', ').map((c) => `${c} = ?`).join(', ');
-			await locals.db.prepare(`UPDATE tasks SET ${set} WHERE id = ?`).bind(...values, Number(params.id)).run();
+			await locals.db.prepare(`UPDATE tasks SET ${set}, starts_on = ? WHERE id = ?`).bind(...values, starts_on, id).run();
 		}
 		redirect(303, back(room_id));
 	},

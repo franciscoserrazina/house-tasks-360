@@ -32,6 +32,9 @@ describe('accessEmail', () => {
 	it('accepts a valid token', async () => {
 		expect(await accessEmail(await token(), team, aud)).toBe('me@example.com');
 	});
+	it('accepts the team domain pasted as a URL', async () => {
+		expect(await accessEmail(await token(), `https://${team}/`, ` ${aud} `)).toBe('me@example.com');
+	});
 	it('refuses everything until configured', async () => {
 		expect(await accessEmail(await token(), '', '')).toBeNull();
 	});

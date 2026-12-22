@@ -8,7 +8,8 @@ const base: Schedulable = {
 	month_day: null,
 	last_done_at: null,
 	snoozed_until: null,
-	paused: 0
+	paused: 0,
+	starts_on: null
 };
 
 describe('status', () => {
@@ -46,6 +47,19 @@ describe('status', () => {
 	it('weekly: an old missed day shows as late', () => {
 		const t = { ...base, mode: 'weekly' as const, weekdays: '5', last_done_at: '2026-12-11T10:00:00Z' };
 		expect(status(t, '2026-12-21')).toMatchObject({ due: '2026-12-18', daysLeft: -3 });
+	});
+
+	it('a missed first day shows as late, even if never done', () => {
+		const weekly = { ...base, mode: 'weekly' as const, weekdays: '2', starts_on: '2026-12-21' };
+		expect(status(weekly, '2026-12-21')).toMatchObject({ due: '2026-12-22', isDue: false });
+		expect(status(weekly, '2026-12-24')).toMatchObject({ due: '2026-12-22', daysLeft: -2, isDue: true });
+		const monthly = { ...base, mode: 'monthly' as const, month_day: 5, starts_on: '2026-12-21' };
+		expect(status(monthly, '2027-01-08')).toMatchObject({ due: '2027-01-05', daysLeft: -3, isDue: true });
+	});
+
+	it('days before the schedule started are not late', () => {
+		const t = { ...base, mode: 'weekly' as const, weekdays: '2', last_done_at: '2026-12-01T10:00:00Z', starts_on: '2026-12-21' };
+		expect(status(t, '2026-12-21').due).toBe('2026-12-22');
 	});
 
 	it('monthly: clamps to short months', () => {

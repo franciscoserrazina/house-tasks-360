@@ -20,6 +20,7 @@ export interface TaskRow {
 	remind_time: string;
 	snoozed_until: string | null;
 	paused: number;
+	starts_on: string | null;
 	last_done_at: string | null;
 	last_done_by: number | null;
 	position: number;
